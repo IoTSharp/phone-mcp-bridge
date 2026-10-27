@@ -1,0 +1,60 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=Bluetooth
+ClassGuid={e0cbf06c-cd8b-4647-bb8a-263b43f0f974}
+Provider=%ProviderName%
+DriverVer=10/20/2026,0.1.0.0
+CatalogFile=DarkHoneySco.cat
+PnpLockdown=1
+
+[DestinationDirs]
+DefaultDestDir=13
+
+[SourceDisksNames]
+1=%DiskName%,,,
+
+[SourceDisksFiles]
+DarkHoneySco.sys=1
+
+[Manufacturer]
+%ProviderName%=Models,NTamd64.10.0...22000
+
+; Only the private, explicitly enumerated local service is matched. This INF
+; never replaces an iPhone's HFP AG (111F) or the Bluetooth radio driver.
+[Models.NTamd64.10.0...22000]
+%DeviceName%=DeviceInstall,BTHENUM\{a7e81487-8239-4b38-a7a1-8267c7559f34}
+
+[DeviceInstall.NT]
+CopyFiles=DriverCopyFiles
+
+[DriverCopyFiles]
+DarkHoneySco.sys
+
+[DeviceInstall.NT.HW]
+AddReg=DeviceSecurity
+
+[DeviceSecurity]
+HKR,,DeviceCharacteristics,0x00010001,0x00000100
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;IU)"
+
+[DeviceInstall.NT.Services]
+AddService=DarkHoneySco,0x00000002,DriverService
+
+[DriverService]
+DisplayName=%ServiceName%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%13%\DarkHoneySco.sys
+
+[DeviceInstall.NT.Wdf]
+KmdfService=DarkHoneySco,KmdfSection
+
+[KmdfSection]
+KmdfLibraryVersion=1.31
+
+[Strings]
+ProviderName="DarkHoney"
+DiskName="DarkHoney SCO development driver"
+DeviceName="DarkHoney SCO capability probe"
+ServiceName="DarkHoney SCO capability probe"

@@ -1,0 +1,7 @@
+<!-- Add this direct child to the existing assembly element in app.manifest,
+     then rebuild the executable before registering the external-location
+     package. Its identity must match AppxManifest.xml exactly. -->
+<msix xmlns="urn:schemas-microsoft-com:msix.v1"
+      publisher="CN=DarkHoney.Local"
+      packageName="DarkHoney.PhoneMcpBridge.Local"
+      applicationId="PhoneMcpBridge" />
