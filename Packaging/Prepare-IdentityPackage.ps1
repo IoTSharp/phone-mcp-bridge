@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\..\output\private\phone-mcp\identity-package'),
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\output\private\phone-mcp\identity-package'),
     [string]$ExternalLocation = (Join-Path $PSScriptRoot '..\bin\Debug\net10.0-windows10.0.22621.0'),
     [string]$MakeAppxPath,
     [switch]$CreateUnsignedPackage

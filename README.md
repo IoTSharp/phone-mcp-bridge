@@ -20,6 +20,8 @@ The following parts have been exercised on Windows with a paired iPhone:
 
 The iPhone audio path is still incomplete. The current HFP implementation controls calls over RFCOMM but does not provide a verified SCO/eSCO PCM path. Windows telephone transport registration also remains system-dependent. Realtime startup is deliberately refused until the same call has a verified bidirectional audio route.
 
+**Help wanted:** see [the audio investigation and reproduction guide](docs/audio-investigation.md) for observed results, unresolved questions and the relevant code. The latest local evidence is dated October 28, 2026; these observations do not establish a limitation on every Windows/iPhone combination.
+
 The `Driver/` directory contains an unsigned, experimental KMDF capability probe. It is not required to build or run the tray application and does not claim to provide working telephone audio.
 
 ## Architecture

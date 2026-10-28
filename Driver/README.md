@@ -20,8 +20,8 @@
 在仓库根目录运行：
 
 ```powershell
-pwsh -NoProfile -File .\phone-mcp-bridge\tools\Build-ScoDriver.ps1 -Restore
-pwsh -NoProfile -File .\phone-mcp-bridge\tools\Verify-ScoDriverContract.ps1
+pwsh -NoProfile -File .\tools\Build-ScoDriver.ps1 -Restore
+pwsh -NoProfile -File .\tools\Verify-ScoDriverContract.ps1
 ```
 
 恢复脚本把固定版本 `10.0.28000.2526` 的 SDK/WDK 放在 `output/private/phone-mcp/wdk-cache`，不会把工具链安装到系统。构建需要已有的 Visual C++ x64 工具；输出在 `output/private/phone-mcp/sco-driver-build`。
