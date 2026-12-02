@@ -45,7 +45,10 @@ static NTSTATUS DhscoCopyOutput(
 _IRQL_requires_(PASSIVE_LEVEL)
 VOID DhscoInvalidateBinding(_Inout_ PDHSCO_DEVICE_CONTEXT Context, _In_ NTSTATUS Reason)
 {
-    /* There are no SCO channels or pending audio BRBs in this capability build. */
+#ifdef DHSCO_EXPERIMENTAL_CHANNEL
+    NTSTATUS cleanup = DhscoStopChannel(Context);
+    if (!NT_SUCCESS(cleanup)) { Reason = cleanup; }
+#endif
     RtlSecureZeroMemory(&Context->BoundBluetoothAddress, sizeof(Context->BoundBluetoothAddress));
     RtlSecureZeroMemory(&Context->BoundCallId, sizeof(Context->BoundCallId));
     Context->State.BindingPresent = FALSE;
@@ -82,10 +85,17 @@ NTSTATUS DhscoEvtDeviceAdd(_In_ WDFDRIVER Driver, _Inout_ PWDFDEVICE_INIT Device
     pnpCallbacks.EvtDeviceReleaseHardware = DhscoEvtReleaseHardware;
     pnpCallbacks.EvtDeviceD0Entry = DhscoEvtD0Entry;
     pnpCallbacks.EvtDeviceD0Exit = DhscoEvtD0Exit;
+#ifdef DHSCO_EXPERIMENTAL_CHANNEL
+    pnpCallbacks.EvtDeviceSurpriseRemoval = DhscoEvtSurpriseRemoval;
+#endif
     WdfDeviceInitSetPnpPowerEventCallbacks(DeviceInit, &pnpCallbacks);
 
     WDF_FILEOBJECT_CONFIG_INIT(&fileConfig, DhscoEvtFileCreate, WDF_NO_EVENT_CALLBACK, DhscoEvtFileCleanup);
+#ifdef DHSCO_EXPERIMENTAL_CHANNEL
+    WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, DHSCO_CHANNEL_FILE);
+#else
     WDF_OBJECT_ATTRIBUTES_INIT(&attributes);
+#endif
     attributes.ExecutionLevel = WdfExecutionLevelPassive;
     WdfDeviceInitSetFileObjectConfig(DeviceInit, &fileConfig, &attributes);
 
@@ -190,6 +200,9 @@ VOID DhscoEvtFileCreate(_In_ WDFDEVICE Device, _In_ WDFREQUEST Request, _In_ WDF
     NTSTATUS status;
     WdfWaitLockAcquire(context->StateLock, NULL);
     if (context->ExclusiveHandleOpen) { status = STATUS_SHARING_VIOLATION; }
+#ifdef DHSCO_EXPERIMENTAL_CHANNEL
+    else if (context->Quarantined || InterlockedCompareExchange(&context->SurpriseRemoved, 0, 0)) { status = STATUS_DEVICE_NOT_READY; }
+#endif
     else if (context->State.DeviceState != DHSCO_DEVICE_READY) { status = STATUS_DEVICE_NOT_READY; }
     else { context->ExclusiveHandleOpen = TRUE; context->OwnerFileObject = FileObject; status = STATUS_SUCCESS; }
     WdfWaitLockRelease(context->StateLock);
@@ -223,6 +236,9 @@ VOID DhscoEvtIoDeviceControl(
     PVOID output = NULL;
     DHSCO_BIND_TARGET bind;
     DHSCO_BOUND_REQUEST bound;
+#ifdef DHSCO_EXPERIMENTAL_CHANNEL
+    DHSCO_CHANNEL_REPORT report;
+#endif
     GUID nullGuid = { 0 };
 
     UNREFERENCED_PARAMETER(OutputBufferLength);
@@ -251,6 +267,12 @@ VOID DhscoEvtIoDeviceControl(
         status = DhscoValidateHeader(Request, sizeof(DHSCO_BIND_TARGET), &input);
         if (!NT_SUCCESS(status)) { break; }
         RtlCopyMemory(&bind, input, sizeof(bind));
+#ifdef DHSCO_EXPERIMENTAL_CHANNEL
+        if (context->Quarantined || context->ServerOwner || context->ChannelOwner ||
+            DhscoGetChannelFile(context->OwnerFileObject)->Attempted ||
+            InterlockedCompareExchange(&context->SurpriseRemoved, 0, 0))
+        { status = STATUS_DEVICE_BUSY; break; }
+#endif
         status = WdfRequestRetrieveOutputBuffer(Request, sizeof(DHSCO_STATE), &output, NULL);
         if (!NT_SUCCESS(status)) { RtlSecureZeroMemory(&bind, sizeof(bind)); break; }
         if (bind.Flags != 0 || bind.Reserved != 0 || bind.BluetoothAddress == 0 ||
@@ -285,16 +307,46 @@ VOID DhscoEvtIoDeviceControl(
             status = WdfRequestRetrieveOutputBuffer(Request, sizeof(DHSCO_STATE), &output, NULL);
             if (!NT_SUCCESS(status)) { break; }
             DhscoInvalidateBinding(context, STATUS_SUCCESS);
+            if (!NT_SUCCESS(context->State.LastOperationStatus)) {
+                status = context->State.LastOperationStatus;
+                context->State.AudioState = DHSCO_AUDIO_ERROR;
+                break;
+            }
             context->State.AudioState = DHSCO_AUDIO_CLOSED;
             status = DhscoCopyOutput(Request, &context->State, sizeof(context->State), &information);
         }
         else
         {
+#ifdef DHSCO_EXPERIMENTAL_CHANNEL
+            status = WdfRequestRetrieveOutputBuffer(Request, sizeof(DHSCO_STATE), &output, NULL);
+            if (!NT_SUCCESS(status)) { break; }
+            status = DhscoArmServer(context, context->OwnerFileObject);
+            context->State.LastOperationStatus = status;
+            context->State.AudioState = NT_SUCCESS(status) ? DHSCO_AUDIO_REGISTERED : DHSCO_AUDIO_ERROR;
+            if (NT_SUCCESS(status)) {
+                status = DhscoCopyOutput(Request, &context->State, sizeof(context->State), &information);
+            }
+#else
             context->State.AudioState = DHSCO_AUDIO_BLOCKED;
             context->State.LastOperationStatus = STATUS_NOT_SUPPORTED;
             status = STATUS_NOT_SUPPORTED;
+#endif
         }
         break;
+
+#ifdef DHSCO_EXPERIMENTAL_CHANNEL
+    case IOCTL_DHSCO_POLL_CHANNEL:
+        status = DhscoValidateHeader(Request, sizeof(DHSCO_BOUND_REQUEST), &input);
+        if (!NT_SUCCESS(status)) { break; }
+        RtlCopyMemory(&bound, input, sizeof(bound));
+        if (bound.ExpectedGeneration != context->State.BindingGeneration)
+        { status = STATUS_REVISION_MISMATCH; break; }
+        status = WdfRequestRetrieveOutputBuffer(Request, sizeof(report), &output, NULL);
+        if (!NT_SUCCESS(status)) { break; }
+        DhscoPollChannel(context, context->OwnerFileObject, &report);
+        status = DhscoCopyOutput(Request, &report, sizeof(report), &information);
+        break;
+#endif
 
     case IOCTL_DHSCO_READ_AUDIO:
     case IOCTL_DHSCO_WRITE_AUDIO:

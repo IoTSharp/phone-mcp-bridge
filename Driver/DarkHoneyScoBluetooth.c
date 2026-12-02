@@ -98,6 +98,7 @@ NTSTATUS DhscoQuerySystemCapabilities(_Inout_ PDHSCO_DEVICE_CONTEXT Context)
         NULL);
 
     if (NT_SUCCESS(status) && !NT_SUCCESS(brb->BrbHeader.Status)) { status = brb->BrbHeader.Status; }
+    if (NT_SUCCESS(status) && brb->BrbHeader.BtStatus != BTH_ERROR_SUCCESS) { status = STATUS_DEVICE_PROTOCOL_ERROR; }
 
     Context->Capabilities.LastScoSystemInfoStatus = status;
     Context->Capabilities.ScoHardwareSupport = DHSCO_SCO_SUPPORT_UNKNOWN;

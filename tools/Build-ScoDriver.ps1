@@ -2,7 +2,8 @@
 param(
     [string]$CachePath,
     [string]$OutputPath,
-    [switch]$Restore
+    [switch]$Restore,
+    [switch]$ExperimentalScoChannel
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,6 +31,7 @@ $link = Join-Path $msvcRoot 'bin\Hostx64\x64\link.exe'
 $dumpbin = Join-Path $msvcRoot 'bin\Hostx64\x64\dumpbin.exe'
 $driverSourceRoot = Join-Path $phoneProjectRoot 'Driver'
 $driverSources = @('DarkHoneyScoDriver.c', 'DarkHoneyScoBluetooth.c')
+if ($ExperimentalScoChannel) { $driverSources += 'DarkHoneyScoChannel.c' }
 $requiredPaths = @($cl, $link, (Join-Path $wdkRoot "Include\$windowsKitVersion\km\bthddi.h"), (Join-Path $wdkRoot "Include\wdf\kmdf\$kmdfVersion\wdf.h"))
 foreach ($requiredPath in $requiredPaths) {
     if (!(Test-Path -LiteralPath $requiredPath)) { throw "Required driver build input missing: $requiredPath" }
@@ -45,6 +47,10 @@ $includePaths = @(
 $compileOptions = @('/nologo','/c','/TC','/kernel','/GS','/guard:cf','/W4','/WX','/external:W0','/Zp8','/Zl','/Zi','/O2',
     '/D_AMD64_','/D_WIN64','/D_WIN32_WINNT=0x0A00','/DNTDDI_VERSION=0x0A000008','/DPOOL_NX_OPTIN=1',
     "/Fd$(Join-Path $OutputPath 'DarkHoneySco.compile.pdb')")
+if ($ExperimentalScoChannel) {
+    $compileOptions += '/DDHSCO_EXPERIMENTAL_CHANNEL=1'
+    Write-Warning 'Experimental channel qualification only. No PCM support.'
+}
 foreach ($includePath in $includePaths) { $compileOptions += "/external:I$includePath" }
 $compileOptions += "/I$driverSourceRoot"
 $objects = @()
@@ -84,6 +90,7 @@ $driverBuildResult = [ordered]@{
     signed = $false
     installed = $false
     loaded = $false
+    experimentalScoChannel = [bool]$ExperimentalScoChannel
     audioCaptureVerified = $false
     audioPlaybackVerified = $false
 }

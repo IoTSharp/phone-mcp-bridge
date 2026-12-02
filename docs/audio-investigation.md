@@ -58,3 +58,8 @@ Microsoft HFP binaries were found in DriverStore. That finding does not establis
 6. Integrate Realtime only after the phone-specific duplex path works. Keep recordings and transcripts out of commits and public issue attachments.
 
 A useful contribution may be a documented Windows audio route, a separate supported backend, or a reproducible explanation of the transport denial. The current default remains `not_ready` until such a backend has been implemented and verified.
+
+
+## Draft channel-only experiment
+
+See [the opt-in native qualification path](../Driver/README.md#draft-incoming-channel-qualification-experiment). The ordinary build and verified-duplex gate remain unchanged; successful channel establishment is not PCM verification.

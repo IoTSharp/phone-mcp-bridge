@@ -14,8 +14,23 @@
  * lifetime and removal/cancellation have been verified on an isolated device.
  * This build contains a real capability query and local binding state only.
  */
-#define DHSCO_IMPLEMENTED_FEATURES \
+#define DHSCO_BASE_FEATURES \
     (DHSCO_FEATURE_QUERY_CAPABILITIES | DHSCO_FEATURE_QUERY_STATE | DHSCO_FEATURE_BIND_TARGET)
+#ifdef DHSCO_EXPERIMENTAL_CHANNEL
+#define DHSCO_IMPLEMENTED_FEATURES (DHSCO_BASE_FEATURES | DHSCO_FEATURE_SCO_SERVER)
+typedef struct _DHSCO_CHANNEL_FILE {
+    BTH_ADDR Address;
+    volatile LONG Listening;
+    volatile LONG Pending; /* 0 empty, -1 publishing, 1 ready, 2 consumed */
+    volatile LONG Disconnected;
+    SCO_LINK_TYPE LinkType;
+    SCO_CHANNEL_HANDLE IncomingHandle;
+    BOOLEAN Attempted;
+} DHSCO_CHANNEL_FILE;
+WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(DHSCO_CHANNEL_FILE, DhscoGetChannelFile);
+#else
+#define DHSCO_IMPLEMENTED_FEATURES DHSCO_BASE_FEATURES
+#endif
 #define DHSCO_ENABLED_FEATURES DHSCO_IMPLEMENTED_FEATURES
 
 typedef struct _DHSCO_DEVICE_CONTEXT {
@@ -34,6 +49,15 @@ typedef struct _DHSCO_DEVICE_CONTEXT {
     ULONG ScoTransferUnit;
     USHORT ScoPacketTypes;
     USHORT ScoDataFormats;
+#ifdef DHSCO_EXPERIMENTAL_CHANNEL
+    WDFFILEOBJECT ServerOwner;
+    WDFFILEOBJECT ChannelOwner;
+    SCO_SERVER_HANDLE Server;
+    SCO_CHANNEL_HANDLE Channel;
+    USHORT PacketMask;
+    BOOLEAN Quarantined;
+    volatile LONG SurpriseRemoved;
+#endif
 } DHSCO_DEVICE_CONTEXT, *PDHSCO_DEVICE_CONTEXT;
 
 WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(DHSCO_DEVICE_CONTEXT, DhscoGetDeviceContext);
@@ -59,3 +83,13 @@ NTSTATUS DhscoQuerySystemCapabilities(_Inout_ PDHSCO_DEVICE_CONTEXT Context);
 
 _IRQL_requires_(PASSIVE_LEVEL)
 VOID DhscoInvalidateBinding(_Inout_ PDHSCO_DEVICE_CONTEXT Context, _In_ NTSTATUS Reason);
+
+#ifdef DHSCO_EXPERIMENTAL_CHANNEL
+EVT_WDF_DEVICE_SURPRISE_REMOVAL DhscoEvtSurpriseRemoval;
+_IRQL_requires_(PASSIVE_LEVEL)
+NTSTATUS DhscoArmServer(PDHSCO_DEVICE_CONTEXT Context, WDFFILEOBJECT File);
+_IRQL_requires_(PASSIVE_LEVEL)
+VOID DhscoPollChannel(PDHSCO_DEVICE_CONTEXT Context, WDFFILEOBJECT File, DHSCO_CHANNEL_REPORT* Report);
+_IRQL_requires_(PASSIVE_LEVEL)
+NTSTATUS DhscoStopChannel(PDHSCO_DEVICE_CONTEXT Context);
+#endif

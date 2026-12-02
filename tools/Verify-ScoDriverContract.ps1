@@ -36,6 +36,7 @@ $expectedDefines = @{
     DHSCO_AUDIO_CLOSED = '5u'
     DHSCO_AUDIO_BLOCKED = '6u'
     DHSCO_AUDIO_ERROR = '7u'
+    DHSCO_AUDIO_CHANNEL_READY = '8u'
 }
 foreach ($entry in $expectedDefines.GetEnumerator()) {
     $pattern = '#define\s+' + [regex]::Escape($entry.Key) + '\s+' + [regex]::Escape($entry.Value) + '(?=\s|$)'
@@ -79,6 +80,12 @@ Put32(full.State, 12, 4);
 var streaming = await Probe(full);
 Check(streaming.DriverState!.AudioState == "streaming" && !streaming.VerifiedDuplex, "reported streaming never proves PCM duplex");
 
+var connected = new FakeNative();
+Put32(connected.State, 12, 8);
+var channelReady = await Probe(connected);
+Check(channelReady.DriverState!.AudioState == "channel_ready" && !channelReady.VerifiedDuplex,
+    "channel ready is not verified duplex");
+
 var disabled = new FakeNative();
 Put64(disabled.Capabilities, 16, 0);
 Check(!(await Probe(disabled)).ProbeAvailable, "disabled query flags do not become ready");
@@ -110,7 +117,7 @@ foreach (var mutate in new Action<FakeNative>[]
     n => Put32(n.State, 4, 2),
     n => Put64(n.State, 56, 1),
     n => Put32(n.State, 8, 4),
-    n => Put32(n.State, 12, 8),
+    n => Put32(n.State, 12, 9),
     n => Put32(n.State, 48, 2)
 })
 {
