@@ -22,6 +22,7 @@ DEFINE_GUID(GUID_DEVINTERFACE_DARKHONEY_SCO,
 #define IOCTL_DHSCO_STOP_AUDIO       CTL_CODE(FILE_DEVICE_UNKNOWN, 0x804, METHOD_BUFFERED, FILE_READ_DATA | FILE_WRITE_DATA)
 #define IOCTL_DHSCO_READ_AUDIO       CTL_CODE(FILE_DEVICE_UNKNOWN, 0x805, METHOD_BUFFERED, FILE_READ_DATA | FILE_WRITE_DATA)
 #define IOCTL_DHSCO_WRITE_AUDIO      CTL_CODE(FILE_DEVICE_UNKNOWN, 0x806, METHOD_BUFFERED, FILE_READ_DATA | FILE_WRITE_DATA)
+#define IOCTL_DHSCO_POLL_CHANNEL     CTL_CODE(FILE_DEVICE_UNKNOWN, 0x807, METHOD_BUFFERED, FILE_READ_DATA | FILE_WRITE_DATA)
 
 /* ImplementedFeatures advertises completed code paths; EnabledFeatures is the
  * subset permitted by this build/runtime policy. Neither means a live call.
@@ -50,6 +51,7 @@ DEFINE_GUID(GUID_DEVINTERFACE_DARKHONEY_SCO,
 #define DHSCO_AUDIO_CLOSED      5u
 #define DHSCO_AUDIO_BLOCKED     6u
 #define DHSCO_AUDIO_ERROR       7u
+#define DHSCO_AUDIO_CHANNEL_READY 8u /* Negotiated link only; not verified PCM. */
 
 #pragma pack(push, 8)
 
@@ -95,6 +97,31 @@ typedef struct _DHSCO_BOUND_REQUEST {
     ULONGLONG ExpectedGeneration;
 } DHSCO_BOUND_REQUEST; /* 16 bytes */
 
+/* Additive channel-only diagnostic. POLL_CHANNEL takes DHSCO_BOUND_REQUEST.
+ * Check OperationStatus even when the IOCTL succeeds. No audio or handles.
+ */
+#define DHSCO_CHANNEL_WAITING  1u
+#define DHSCO_CHANNEL_RESPONSE 2u
+#define DHSCO_CHANNEL_QUERY    3u
+#define DHSCO_CHANNEL_READY    4u
+#define DHSCO_CHANNEL_CLEANUP  5u
+
+typedef struct _DHSCO_CHANNEL_REPORT {
+    DHSCO_HEADER Header;
+    ULONG Stage;
+    LONG OperationStatus;
+    LONG SubmissionStatus;
+    LONG BrbStatus;
+    ULONG BluetoothStatus;
+    ULONG LinkType;
+    ULONG PacketType;
+    ULONG ContentFormat;
+    ULONG TransmitBandwidth;
+    ULONG ReceiveBandwidth;
+    ULONG TransferUnit;
+    ULONG ChannelFlags;
+} DHSCO_CHANNEL_REPORT; /* 56 bytes */
+
 typedef struct _DHSCO_AUDIO_PACKET {
     DHSCO_HEADER Header;
     ULONGLONG ExpectedGeneration;
@@ -122,6 +149,7 @@ C_ASSERT(sizeof(DHSCO_CAPABILITIES) == 40);
 C_ASSERT(sizeof(DHSCO_STATE) == 64);
 C_ASSERT(sizeof(DHSCO_BIND_TARGET) == 48);
 C_ASSERT(sizeof(DHSCO_BOUND_REQUEST) == 16);
+C_ASSERT(sizeof(DHSCO_CHANNEL_REPORT) == 56);
 C_ASSERT(FIELD_OFFSET(DHSCO_AUDIO_PACKET, Data) == 24);
 C_ASSERT(FIELD_OFFSET(DHSCO_CAPABILITIES, ImplementedFeatures) == 8);
 C_ASSERT(FIELD_OFFSET(DHSCO_CAPABILITIES, EnabledFeatures) == 16);

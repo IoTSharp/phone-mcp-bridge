@@ -123,11 +123,11 @@ internal sealed class ScoDriverDiagnostics
         var bound = BinaryPrimitives.ReadUInt32LittleEndian(bytes[48..]);
         if (BinaryPrimitives.ReadUInt64LittleEndian(bytes[56..]) != 0) return "state_reserved_nonzero";
         if (device > 3) return "state_invalid_device_enum";
-        if (audio > 7) return "state_invalid_audio_enum";
+        if (audio > 8) return "state_invalid_audio_enum";
         if (bound > 1) return "state_invalid_binding_boolean";
         state = new(
             device switch { 0 => "not_started", 1 => "ready", 2 => "stopping", _ => "removed" },
-            audio switch { 0 => "unbound", 1 => "bound", 2 => "registered", 3 => "opening", 4 => "streaming", 5 => "closed", 6 => "blocked", _ => "error" },
+            audio switch { 0 => "unbound", 1 => "bound", 2 => "registered", 3 => "opening", 4 => "streaming", 5 => "closed", 6 => "blocked", 8 => "channel_ready", _ => "error" },
             BinaryPrimitives.ReadUInt64LittleEndian(bytes[16..]), bound == 1,
             BinaryPrimitives.ReadUInt64LittleEndian(bytes[24..]),
             BinaryPrimitives.ReadUInt64LittleEndian(bytes[32..]),

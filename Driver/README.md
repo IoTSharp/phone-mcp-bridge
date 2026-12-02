@@ -37,3 +37,51 @@ pwsh -NoProfile -File .\tools\Verify-ScoDriverContract.ps1
 不要在这台业务电脑上用关闭 Secure Boot 或内存完整性来代替签名。当前源码也不能因为成功加载就用于客户通话；必须先取得真实 SCO 能力、完成音频收发后端并在用户确认的测试电话中验证同一通话的双向 PCM。
 
 Windows 的 HFP bypass 接口提供连接、描述符和流控制，公开合同没有用户态 PCM 读写。它存在不等于已找到可供 Realtime 使用的双向音轨。
+
+
+## Draft incoming-channel qualification experiment
+
+The ordinary build remains capability-only. To compile the opt-in experiment
+on an isolated, recoverable development system:
+
+    pwsh -NoProfile -File .\tools\Build-ScoDriver.ps1 -ExperimentalScoChannel
+
+This draft implements the existing REGISTER_SERVER IOCTL and a new
+POLL_CHANNEL IOCTL (0x807), with no PCM or Realtime changes. It has not been
+WDK-compiled, signed, installed or hardware-tested in this repository.
+Review kernel lifetime, PnP/power and cancellation paths before loading.
+
+Sequence: query radio capabilities, bind an explicit paired device and opaque
+test call ID, register for incoming SCO/eSCO before HFP negotiation, receive
+one selected-peer indication, respond at PASSIVE_LEVEL, query negotiated
+channel parameters, unregister the one-shot server, close the owned channel
+on stop/file cleanup. POLL_CHANNEL uses the V1 bound request and returns a
+56-byte DHSCO_CHANNEL_REPORT. Stage 4 means an encrypted CVSD channel was
+reported with the requested host voice settings; it does NOT establish
+valid PCM in either direction. Report stage, operation NTSTATUS, submission
+NTSTATUS, BRB status, Bluetooth status and negotiated settings separately.
+If no BRB was issued for a stage, BluetoothStatus is MAXULONG.
+
+STATUS_CONFLICTING_ADDRESSES (0xC0000018) at registration may indicate that
+the Windows stack already owns a server for the selected phone. Do not
+unregister another driver's handle or automatically stop Windows services.
+Ambiguous failures quarantine the driver instance and preserve callback
+references until cleanup can be confirmed. This draft requires further
+review of failed/unavailable unregister, surprise removal, duplicate
+indications, timeouts and reconnect behavior. No automatic installation,
+boot policy changes, or security weakening.
+
+READ_AUDIO and WRITE_AUDIO deliberately remain unsupported. The next
+increment must support concurrent asynchronous BRB_SCO_TRANSFER requests
+(at least two receive requests and one transmit request), bounded buffers,
+lifetime-safe completion/cancellation, and independently demonstrate
+remote-party PCM in both directions. Negotiate CVSD before opening audio;
+eSCO does not imply mSBC. Adapt to 24 kHz only at the existing IPhoneCallAudio
+boundary and retain verified-duplex gating. Do not use for critical calls.
+
+References:
+- https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/bthddi/ns-bthddi-_brb_sco_register_server
+- https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/bthddi/ns-bthddi-_brb_sco_open_channel
+- https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/bthddi/ns-bthddi-_brb_sco_get_channel_info
+- https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/bthddi/ns-bthddi-_brb_sco_unregister_server
+- https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/bthddi/ns-bthddi-_brb_sco_transfer
