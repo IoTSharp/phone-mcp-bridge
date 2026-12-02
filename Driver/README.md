@@ -85,3 +85,36 @@ References:
 - https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/bthddi/ns-bthddi-_brb_sco_get_channel_info
 - https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/bthddi/ns-bthddi-_brb_sco_unregister_server
 - https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/bthddi/ns-bthddi-_brb_sco_transfer
+
+
+### Standalone qualification client
+
+From the x64 Native Tools Command Prompt for Visual Studio, at the repository root:
+
+    cl /nologo /EHsc /std:c++17 /W4 tools\sco-channel-probe.cpp /Fe:sco-channel-probe.exe /link Setupapi.lib Bthprops.lib Advapi32.lib Ole32.lib
+
+The probe is separate from the tray and Realtime. Its provisioning operation
+uses BluetoothSetLocalServiceInfo for only the private local service after
+enabling SeLoadDriverPrivilege, with one radio required. It does not install
+a driver. After separately staging an appropriately signed experimental
+driver package, from an elevated prompt:
+
+    sco-channel-probe.exe --provision
+    sco-channel-probe.exe --query
+    sco-channel-probe.exe --listen AABBCCDDEEFF
+
+The read-only query can run without elevation under the existing ACL. Use
+the actual paired phone's address privately, never in a bug report. While
+the listener is armed, establish direct HFP control and manually make or
+answer an authorized test call; select the PC in the phone's audio chooser.
+The listener accepts one channel and reports negotiation, then closes it.
+There is no PCM read/write, local microphone, network upload, automated
+dialing, or service takeover. The 120-second user-mode wait can exceed its
+deadline if a lower-stack operation is pending; cancellation drains the
+request before releasing buffers. If cleanup fails, recover the isolated
+test system rather than repeatedly reopening. End the test call manually.
+After the test, use the explicit --disable operation for the private service
+and remove only the test driver package if appropriate.
+
+The client and experimental driver still need Windows compilation and
+hardware validation; the existing fake diagnostic tests do not prove audio.
